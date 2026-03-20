@@ -230,11 +230,7 @@ int main(void) {
 
                 // Draw text
                 for (int j = 0; j < lineCount; j++) {
-                    DrawText(lines[j],
-                            boxPos.x + padding,
-                            boxPos.y + padding + j * lineHeight,
-                            fontSize,
-                            PURPLE);
+                    DrawText(lines[j], boxPos.x + padding, boxPos.y + padding + j * lineHeight, fontSize, PURPLE);
                 }
 
                 // Only show one tooltip at a time
