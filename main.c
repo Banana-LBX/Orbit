@@ -124,6 +124,23 @@ int main(void) {
 
     int target = 0;
 
+    // Edit panel
+    int selected = -1;
+    // Editable buffers
+    char nameText[32], redText[32];
+    char greenText[32], blueText[32];
+    char posXText[32], posYText[32];
+    char velXText[32], velYText[32];
+    char massText[32], radiusText[32];
+    // Edit modes
+    bool editName = false, editRed = false;
+    bool editGreen = false, editBlue = false;
+    bool editPosX = false, editPosY = false;
+    bool editVelX = false, editVelY = false;
+    bool editMass = false, editRadius = false;
+    Vector2 panelPos = {0};
+    Rectangle panelRect = {0};
+
     Camera2D camera = {0};
     camera.target = objects[target].pos;
     camera.offset = (Vector2){WIDTH/2, HEIGHT/2};
@@ -135,22 +152,46 @@ int main(void) {
 
     SetTargetFPS(60);
     while (!WindowShouldClose()) {
-        // Physics calculations
-        for (int i = 0; i < OBJ_COUNT; i++) {
-            Vector2 totalAcc = {0, 0};
-            for (int j = 0; j < OBJ_COUNT; j++) {
-                if (i == j) continue;
+        if (selected == -1) {
+            // Physics calculations
+            for (int i = 0; i < OBJ_COUNT; i++) {
+                Vector2 totalAcc = {0, 0};
+                for (int j = 0; j < OBJ_COUNT; j++) {
+                    if (i == j) continue;
 
-                Vector2 acc = GetAcceleration(objects[i], objects[j]);
-                totalAcc.x += acc.x;
-                totalAcc.y += acc.y;
+                    Vector2 acc = GetAcceleration(objects[i], objects[j]);
+                    totalAcc.x += acc.x;
+                    totalAcc.y += acc.y;
+                }
+
+                applyAcceleration(&objects[i], totalAcc);
             }
 
-            applyAcceleration(&objects[i], totalAcc);
+            for (int i = 0; i < OBJ_COUNT; i++) {
+                updatePosition(&objects[i]);
+            }
         }
 
-        for (int i = 0; i < OBJ_COUNT; i++) {
-            updatePosition(&objects[i]);
+        // Deselect panel when clicked on empty space
+        if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+            bool clickedObject = false;
+
+            for (int i = 0; i < OBJ_COUNT; i++) {
+                if (CheckHover(&objects[i], objects, camera)) {
+                    clickedObject = true;
+                    break;
+                }
+            }
+
+            bool clickedPanel = CheckCollisionPointRec(GetMousePosition(), panelRect);
+
+            if (!clickedObject && !clickedPanel) {
+                selected = -1;
+                // reset edit modes
+                editPosX = editPosY = false;
+                editVelX = editVelY = false;
+                editMass = editRadius = false;
+            }
         }
 
         BeginDrawing();
@@ -190,9 +231,30 @@ int main(void) {
             scale /= zoomFactor;
         }
 
-        // Tooltip
+        // Tooltip and Selection
         for (int i = 0; i < OBJ_COUNT; i++) {
             if (CheckHover(&objects[i], objects, camera)) {
+                // Click to select
+                if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+                    selected = i;
+
+                    snprintf(nameText, 32, "%s", objects[i].name);
+                    snprintf(posXText, 32, "%.2e", objects[i].pos.x);
+                    snprintf(posYText, 32, "%.2e", objects[i].pos.y);
+                    snprintf(velXText, 32, "%.2e", objects[i].vel.x);
+                    snprintf(velYText, 32, "%.2e", objects[i].vel.y);
+                    snprintf(massText, 32, "%.2e", objects[i].mass);
+                    snprintf(radiusText, 32, "%.2f", objects[i].radius);
+                    snprintf(redText, 32, "%d", objects[i].color.r);
+                    snprintf(greenText, 32, "%d", objects[i].color.g);
+                    snprintf(blueText, 32, "%d", objects[i].color.b);
+
+                    panelPos = GetMousePosition(); // store position
+                }
+
+                // Stop tooltip when editing
+                if (selected != -1) break;
+
                 // Build text lines
                 char lines[5][128];
                 snprintf(lines[0], sizeof(lines[0]), "Name: %s", objects[i].name);
@@ -245,6 +307,86 @@ int main(void) {
                 // Only show one tooltip at a time
                 break;
             }
+        }
+
+        // Edit panel
+        if (selected != -1) {
+            Object *obj = &objects[selected];
+
+            int fontSize = 15;
+            int padding = 6;
+            int width = 260;
+            int lineHeight = 28;
+            int height = lineHeight * 9 + padding * 2;
+
+            Vector2 boxPos = { panelPos.x + 12, panelPos.y + 12 };
+            panelRect = (Rectangle){boxPos.x, boxPos.y, width, height};
+
+            if (boxPos.x + width > WIDTH) boxPos.x = WIDTH - width;
+            if (boxPos.y + height > HEIGHT) boxPos.y = HEIGHT - height;
+
+            DrawRectangle(boxPos.x, boxPos.y, width, height, Fade(BLACK, 0.8f));
+            DrawRectangleLines(boxPos.x, boxPos.y, width, height, WHITE);
+
+            int y = boxPos.y + padding;
+
+            DrawText(obj->name, boxPos.x + padding, y, fontSize, PURPLE);
+            y += lineHeight;
+
+            DrawText("Name:", boxPos.x + padding, y, fontSize, WHITE);
+            if (GuiTextBox((Rectangle){boxPos.x + 80, y, 150, 24}, nameText, 32, editName))
+                editName = !editName;
+            y += lineHeight;
+
+            DrawText("Pos X:", boxPos.x + padding, y, fontSize, WHITE);
+            if (GuiTextBox((Rectangle){boxPos.x + 80, y, 150, 24}, posXText, 32, editPosX))
+                editPosX = !editPosX;
+            y += lineHeight;
+
+            DrawText("Pos Y:", boxPos.x + padding, y, fontSize, WHITE);
+            if (GuiTextBox((Rectangle){boxPos.x + 80, y, 150, 24}, posYText, 32, editPosY))
+                editPosY = !editPosY;
+            y += lineHeight;
+
+            DrawText("Vel X:", boxPos.x + padding, y, fontSize, WHITE);
+            if (GuiTextBox((Rectangle){boxPos.x + 80, y, 150, 24}, velXText, 32, editVelX))
+                editVelX = !editVelX;
+            y += lineHeight;
+
+            DrawText("Vel Y:", boxPos.x + padding, y, fontSize, WHITE);
+            if (GuiTextBox((Rectangle){boxPos.x + 80, y, 150, 24}, velYText, 32, editVelY))
+                editVelY = !editVelY;
+            y += lineHeight;
+
+            DrawText("Mass:", boxPos.x + padding, y, fontSize, WHITE);
+            if (GuiTextBox((Rectangle){boxPos.x + 80, y, 150, 24}, massText, 32, editMass))
+                editMass = !editMass;
+            y += lineHeight;
+
+            DrawText("Radius:", boxPos.x + padding, y, fontSize, WHITE);
+            if (GuiTextBox((Rectangle){boxPos.x + 80, y, 150, 24}, radiusText, 32, editRadius))
+                editRadius = !editRadius;
+            y += lineHeight;
+
+            DrawText("Color:", boxPos.x + padding, y, fontSize, WHITE);
+            if (GuiTextBox((Rectangle){boxPos.x + 80, y, 48, 24}, redText, 32, editRed))
+                editRed = !editRed;
+            if (GuiTextBox((Rectangle){boxPos.x + 132, y, 48, 24}, greenText, 32, editGreen))
+                editGreen = !editGreen;
+            if (GuiTextBox((Rectangle){boxPos.x + 182, y, 48, 24}, blueText, 32, editBlue))
+                editBlue = !editBlue;
+
+            // Apply values
+            if (!editName && strlen(nameText) > 0) obj->name = nameText;
+            if (!editPosX && strlen(posXText) > 0) obj->pos.x = strtof(posXText, NULL);
+            if (!editPosY && strlen(posYText) > 0) obj->pos.y = strtof(posYText, NULL);
+            if (!editVelX && strlen(velXText) > 0) obj->vel.x = strtof(velXText, NULL);
+            if (!editVelY && strlen(velYText) > 0) obj->vel.y = strtof(velYText, NULL);
+            if (!editMass && strlen(massText) > 0) obj->mass = strtof(massText, NULL);
+            if (!editRadius && strlen(radiusText) > 0) obj->radius = strtof(radiusText, NULL);
+            if (!editRed && strlen(redText) > 0) obj->color.r = strtof(redText, NULL);
+            if (!editGreen && strlen(greenText) > 0) obj->color.g = strtof(greenText, NULL);
+            if (!editBlue && strlen(blueText) > 0) obj->color.b = strtof(blueText, NULL);
         }
 
         EndDrawing();
