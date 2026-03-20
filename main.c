@@ -11,15 +11,15 @@
 #define HEIGHT 720
 
 #define G 6.67430e-11f // gravitational constant
-#define OBJ_COUNT 2
+#define OBJ_COUNT 3
 
 float scale = 1e-6f; // meters to pixels
-float dt = 60.0f;    // simulation speed
+float dt = 10.0f;    // simulation speed
 
-float minScale = 1e-9f;
-float maxScale = 1e-3f;
+float minScale = 1e-10f;
+float maxScale = 1e-2f;
 float mindt = 0.0f;
-float maxdt = 10000.0f;
+float maxdt = 1e6f;
 
 typedef struct {
     Vector2 pos;   // meters
@@ -93,21 +93,30 @@ int main(void) {
     InitWindow(WIDTH, HEIGHT, "Orbit Simulation");
 
     Object objects[OBJ_COUNT] = {
+        // Sun
+        {
+            {0, 0},
+            {0, 0},
+            1.989e30,
+            60,
+            ORANGE,
+            "Sun"
+        },
         // Earth
-        (Object){
-            {0, 0},
-            {0, 0},
+        {
+            {1.496e11, 0},
+            {0, 29780},
             5.972e24,
-            50,
+            5,
             GREEN,
             "Earth"
         },
         // Moon
-        (Object){
-            {384400000, 0},
-            {0, 1022}, // orbital velocity
+        {
+            {1.496e11 + 3.844e8, 0},
+            {0, 29780 + 1022},
             7.347e22,
-            10,
+            1,
             LIGHTGRAY,
             "Moon"
         }
